@@ -1,0 +1,14 @@
+
+Project name 
+diet
+
+Database password
+01autISM20@
+
+
+url:
+https://togixlqllmqacrztqmat.supabase.co
+
+
+Publishable key
+sb_publishable_vyWbbXQP_dI7cRtXA5pnLg_HXbg0mO7

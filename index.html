@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高級感體重管理</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
+        
+        body {
+            background-color: #f4f1ea; /* 莫蘭迪米色背景 */
+            font-family: 'Noto Sans TC', sans-serif;
+            color: #5a5a5a;
+        }
+
+        .morandi-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(209, 215, 224, 0.5);
+            border-radius: 24px;
+        }
+
+        .btn-primary {
+            background-color: #8e9aaf; /* 莫蘭迪藍灰色 */
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            background-color: #7a869a;
+            transform: translateY(-1px);
+        }
+
+        .btn-cancel {
+            background-color: #d1d7e0;
+            color: #5a5a5a;
+        }
+
+        .loading-spinner {
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #8e9aaf;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* 自定義捲軸 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d1d7e0;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="p-6 md:p-12">
+    <div class="max-w-5xl mx-auto">
+        <!-- 頁首標題 -->
+        <header class="mb-12 text-center">
+            <h1 class="text-4xl font-light tracking-widest text-[#6b705c] mb-3">體重紀錄。</h1>
+            <div class="h-1 w-12 bg-[#a3b18a] mx-auto rounded-full"></div>
+            <p class="mt-4 text-[#8e9aaf] font-light">靜謐、紀律，與更好的自己相遇</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+            <!-- 左側：輸入/編輯表單 -->
+            <div class="lg:col-span-4">
+                <div class="morandi-card p-8 shadow-sm">
+                    <h2 id="formTitle" class="text-xl font-medium mb-6 text-[#6b705c]">新增今日紀錄</h2>
+                    <form id="weightForm" class="space-y-6">
+                        <input type="hidden" id="editId">
+                        <div>
+                            <label class="block text-xs uppercase tracking-widest text-[#a5a5a5] mb-2">日期</label>
+                            <input type="date" id="dateInput" required
+                                class="w-full px-4 py-3 bg-[#f9f9f9] border border-[#eee] rounded-xl focus:ring-1 focus:ring-[#8e9aaf] outline-none transition">
+                        </div>
+                        <div>
+                            <label class="block text-xs uppercase tracking-widest text-[#a5a5a5] mb-2">體重 (kg)</label>
+                            <input type="number" id="weightInput" step="0.1" placeholder="0.0" required
+                                class="w-full px-4 py-3 bg-[#f9f9f9] border border-[#eee] rounded-xl focus:ring-1 focus:ring-[#8e9aaf] outline-none transition">
+                        </div>
+                        
+                        <div class="flex gap-2">
+                            <button type="submit" id="submitBtn"
+                                class="flex-1 btn-primary text-white font-medium py-3 rounded-xl shadow-lg">
+                                確認存檔
+                            </button>
+                            <button type="button" id="cancelEditBtn" class="hidden px-4 py-3 btn-cancel rounded-xl font-medium">
+                                取消
+                            </button>
+                        </div>
+                    </form>
+                    
+                    <div class="mt-10 pt-6 border-t border-[#f0f0f0] text-center">
+                        <button id="clearData" class="text-xs tracking-widest text-[#c0c0c0] hover:text-red-400 transition">
+                            清除所有歷史數據
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右側：趨勢圖與列表 -->
+            <div class="lg:col-span-8 space-y-10">
+                <!-- 線圖區塊 -->
+                <div class="morandi-card p-8 shadow-sm">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-medium text-[#6b705c]">體重變化趨勢</h2>
+                        <span class="text-xs text-[#b7b7b7]">Weight Analysis</span>
+                    </div>
+                    <div class="relative h-72">
+                        <canvas id="weightChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- 歷史紀錄列表 -->
+                <div class="morandi-card p-8 shadow-sm">
+                    <h2 class="text-xl font-medium mb-6 text-[#6b705c]">歷史紀錄</h2>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead>
+                                <tr class="text-[#a5a5a5] text-xs tracking-tighter border-b border-[#f0f0f0]">
+                                    <th class="pb-4 font-normal">DATE</th>
+                                    <th class="pb-4 font-normal text-center">WEIGHT</th>
+                                    <th class="pb-4 font-normal text-right">ACTION</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyBody" class="divide-y divide-[#f9f9f9]">
+                                <!-- 動態載入 -->
+                            </tbody>
+                        </table>
+                        <div id="noDataMessage" class="text-center py-12 text-[#d1d7e0] font-light">
+                            尚無數據紀錄
+                        </div>
+                        <div id="loadingMessage" class="hidden text-center py-12 text-[#8e9aaf] font-light">
+                            <div class="loading-spinner mx-auto mb-3"></div>
+                            <p>載入中...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =====================
+        // Supabase 設定
+        // =====================
+        const SUPABASE_URL = 'https://togixlqllmqacrztqmat.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_vyWbbXQP_dI7cRtXA5pnLg_HXbg0mO7';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let records = [];
+        const ctx = document.getElementById('weightChart').getContext('2d');
+        let weightChart;
+        let editingId = null;
+
+        // 初始化日期
+        document.getElementById('dateInput').valueAsDate = new Date();
+
+        // 圖表顏色設定 (莫蘭迪色調)
+        const primaryColor = '#8e9aaf';
+        const areaColor = 'rgba(142, 154, 175, 0.05)';
+
+        // =====================
+        // Supabase CRUD 操作
+        // =====================
+
+        // 讀取所有紀錄
+        async function loadRecords() {
+            showLoading(true);
+            try {
+                const { data, error } = await supabaseClient
+                    .from('weight_records')
+                    .select('*')
+                    .order('date', { ascending: false });
+
+                if (error) throw error;
+
+                records = data.map(record => ({
+                    id: record.id,
+                    date: record.date,
+                    weight: parseFloat(record.weight)
+                }));
+
+                updateUI();
+            } catch (error) {
+                console.error('載入資料失敗:', error);
+                alert('載入資料失敗，請檢查網路連線或 Supabase 設定。');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // 新增紀錄
+        async function createRecord(date, weight) {
+            try {
+                const { data, error } = await supabaseClient
+                    .from('weight_records')
+                    .insert([{ date, weight }])
+                    .select()
+                    .single();
+
+                if (error) throw error;
+
+                records.unshift({
+                    id: data.id,
+                    date: data.date,
+                    weight: parseFloat(data.weight)
+                });
+
+                updateUI();
+                return true;
+            } catch (error) {
+                console.error('新增紀錄失敗:', error);
+                alert('新增紀錄失敗，請稍後再試。');
+                return false;
+            }
+        }
+
+        // 更新紀錄
+        async function updateRecord(id, date, weight) {
+            try {
+                const { error } = await supabaseClient
+                    .from('weight_records')
+                    .update({ date, weight })
+                    .eq('id', id);
+
+                if (error) throw error;
+
+                const index = records.findIndex(r => r.id === id);
+                if (index !== -1) {
+                    records[index] = { id, date, weight };
+                }
+
+                updateUI();
+                return true;
+            } catch (error) {
+                console.error('更新紀錄失敗:', error);
+                alert('更新紀錄失敗，請稍後再試。');
+                return false;
+            }
+        }
+
+        // 刪除紀錄
+        async function deleteRecordFromDB(id) {
+            try {
+                const { error } = await supabaseClient
+                    .from('weight_records')
+                    .delete()
+                    .eq('id', id);
+
+                if (error) throw error;
+
+                records = records.filter(r => r.id !== id);
+                updateUI();
+                return true;
+            } catch (error) {
+                console.error('刪除紀錄失敗:', error);
+                alert('刪除紀錄失敗，請稍後再試。');
+                return false;
+            }
+        }
+
+        // 清除所有紀錄
+        async function clearAllRecords() {
+            try {
+                const { error } = await supabaseClient
+                    .from('weight_records')
+                    .delete()
+                    .neq('id', '00000000-0000-0000-0000-000000000000'); // 刪除所有記錄
+
+                if (error) throw error;
+
+                records = [];
+                updateUI();
+                return true;
+            } catch (error) {
+                console.error('清除資料失敗:', error);
+                alert('清除資料失敗，請稍後再試。');
+                return false;
+            }
+        }
+
+        // =====================
+        // UI 相關函數
+        // =====================
+
+        function showLoading(show) {
+            document.getElementById('loadingMessage').classList.toggle('hidden', !show);
+            document.getElementById('noDataMessage').classList.add('hidden');
+        }
+
+        function initChart() {
+            const chartData = [...records].sort((a, b) => new Date(a.date) - new Date(b.date));
+            
+            const data = {
+                labels: chartData.map(r => r.date.split('-').slice(1).join('/')),
+                datasets: [{
+                    label: '體重 (kg)',
+                    data: chartData.map(r => r.weight),
+                    borderColor: primaryColor,
+                    backgroundColor: areaColor,
+                    borderWidth: 2,
+                    pointBackgroundColor: '#fff',
+                    pointBorderColor: primaryColor,
+                    pointBorderWidth: 2,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    tension: 0.4,
+                    fill: true
+                }]
+            };
+
+            const config = {
+                type: 'line',
+                data: data,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                            titleColor: '#5a5a5a',
+                            bodyColor: '#5a5a5a',
+                            borderColor: '#eee',
+                            borderWidth: 1,
+                            padding: 10,
+                            displayColors: false
+                        }
+                    },
+                    scales: {
+                        y: { 
+                            grid: { color: '#f0f0f0', drawBorder: false },
+                            ticks: { color: '#b7b7b7', font: { size: 10 } }
+                        },
+                        x: { 
+                            grid: { display: false },
+                            ticks: { color: '#b7b7b7', font: { size: 10 } }
+                        }
+                    }
+                }
+            };
+
+            if (weightChart) weightChart.destroy();
+            weightChart = new Chart(ctx, config);
+        }
+
+        function renderTable() {
+            const body = document.getElementById('historyBody');
+            const noData = document.getElementById('noDataMessage');
+            const sortedRecords = [...records].sort((a, b) => new Date(b.date) - new Date(a.date));
+            
+            if (sortedRecords.length === 0) {
+                body.innerHTML = '';
+                noData.classList.remove('hidden');
+                return;
+            }
+
+            noData.classList.add('hidden');
+            body.innerHTML = sortedRecords.map(record => `
+                <tr class="group hover:bg-[#fafafa] transition">
+                    <td class="py-4 text-[#8e9aaf] text-sm">${record.date}</td>
+                    <td class="py-4 text-center text-[#5a5a5a] font-medium">${record.weight} <span class="text-[10px] text-[#ccc]">KG</span></td>
+                    <td class="py-4 text-right">
+                        <div class="flex justify-end gap-3 opacity-0 group-hover:opacity-100 transition">
+                            <button onclick="startEdit('${record.id}')" class="text-[#a3b18a] hover:text-[#6b705c]">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                                </svg>
+                            </button>
+                            <button onclick="deleteRecord('${record.id}')" class="text-[#efd3d7] hover:text-red-400">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // 開始編輯流程
+        window.startEdit = function(id) {
+            const record = records.find(r => r.id === id);
+            if (!record) return;
+
+            editingId = id;
+            document.getElementById('dateInput').value = record.date;
+            document.getElementById('weightInput').value = record.weight;
+            
+            // UI 切換至編輯模式
+            document.getElementById('formTitle').innerText = '編輯體重紀錄';
+            document.getElementById('submitBtn').innerText = '更新紀錄';
+            document.getElementById('cancelEditBtn').classList.remove('hidden');
+            
+            // 捲動至表單 (手機版有用)
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        // 取消編輯
+        document.getElementById('cancelEditBtn').addEventListener('click', resetForm);
+
+        function resetForm() {
+            editingId = null;
+            document.getElementById('weightForm').reset();
+            document.getElementById('dateInput').valueAsDate = new Date();
+            document.getElementById('formTitle').innerText = '新增今日紀錄';
+            document.getElementById('submitBtn').innerText = '確認存檔';
+            document.getElementById('cancelEditBtn').classList.add('hidden');
+        }
+
+        // 提交表單 (新增或更新)
+        document.getElementById('weightForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const date = document.getElementById('dateInput').value;
+            const weight = parseFloat(document.getElementById('weightInput').value);
+
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="loading-spinner"></span>';
+
+            let success;
+            if (editingId) {
+                success = await updateRecord(editingId, date, weight);
+            } else {
+                success = await createRecord(date, weight);
+            }
+
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = editingId ? '更新紀錄' : '確認存檔';
+
+            if (success) {
+                resetForm();
+            }
+        });
+
+        window.deleteRecord = async function(id) {
+            if (confirm('確定要刪除這筆紀錄嗎？')) {
+                await deleteRecordFromDB(id);
+                if (editingId === id) resetForm();
+            }
+        };
+
+        document.getElementById('clearData').addEventListener('click', async function() {
+            if (confirm('確定要永久刪除所有歷史紀錄嗎？')) {
+                await clearAllRecords();
+                resetForm();
+            }
+        });
+
+        function updateUI() {
+            renderTable();
+            initChart();
+        }
+
+        // 初始化載入資料
+        loadRecords();
+    </script>
+</body>
+</html>
