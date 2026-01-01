@@ -1,46 +1,69 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>高級感體重管理</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>體重管理</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Nunito:wght@400;600;700&display=swap"
+        rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        primary: "#C19A5B",
+                        "primary-dark": "#9C7940",
+                        "accent": "#E6D5B8",
+                        "accent-light": "#F9F5EC",
+                        "background-light": "#FFFCF9",
+                        "background-dark": "#1C1917",
+                        "surface-light": "#FFFFFF",
+                        "surface-dark": "#292524",
+                        "text-main-light": "#44403C",
+                        "text-main-dark": "#E7E5E4",
+                        "text-sub-light": "#78716C",
+                        "text-sub-dark": "#A8A29E",
+                    },
+                    fontFamily: {
+                        display: ["'Noto Sans TC'", "'Nunito'", "sans-serif"],
+                        body: ["'Noto Sans TC'", "'Nunito'", "sans-serif"],
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px -2px rgba(193, 154, 91, 0.1)',
+                        'glow': '0 0 15px rgba(193, 154, 91, 0.2)',
+                    },
+                },
+            },
+        };
+    </script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
-        
         body {
-            background-color: #f4f1ea; /* 莫蘭迪米色背景 */
-            font-family: 'Noto Sans TC', sans-serif;
-            color: #5a5a5a;
+            -webkit-tap-highlight-color: transparent;
         }
 
-        .morandi-card {
-            background: rgba(255, 255, 255, 0.8);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(209, 215, 224, 0.5);
-            border-radius: 24px;
+        ::-webkit-scrollbar {
+            width: 6px;
         }
 
-        .btn-primary {
-            background-color: #8e9aaf; /* 莫蘭迪藍灰色 */
-            transition: all 0.3s ease;
+        ::-webkit-scrollbar-track {
+            background: transparent;
         }
 
-        .btn-primary:hover {
-            background-color: #7a869a;
-            transform: translateY(-1px);
-        }
-
-        .btn-cancel {
-            background-color: #d1d7e0;
-            color: #5a5a5a;
+        ::-webkit-scrollbar-thumb {
+            background: #C19A5B40;
+            border-radius: 10px;
         }
 
         .loading-spinner {
             border: 2px solid #f3f3f3;
-            border-top: 2px solid #8e9aaf;
+            border-top: 2px solid #C19A5B;
             border-radius: 50%;
             width: 20px;
             height: 20px;
@@ -49,112 +72,202 @@
         }
 
         @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
+            0% {
+                transform: rotate(0deg);
+            }
 
-        /* 自定義捲軸 */
-        ::-webkit-scrollbar {
-            width: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #f1f1f1;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #d1d7e0;
-            border-radius: 10px;
+            100% {
+                transform: rotate(360deg);
+            }
         }
     </style>
 </head>
-<body class="p-6 md:p-12">
-    <div class="max-w-5xl mx-auto">
-        <!-- 頁首標題 -->
-        <header class="mb-12 text-center">
-            <h1 class="text-4xl font-light tracking-widest text-[#6b705c] mb-3">體重紀錄。</h1>
-            <div class="h-1 w-12 bg-[#a3b18a] mx-auto rounded-full"></div>
-            <p class="mt-4 text-[#8e9aaf] font-light">靜謐、紀律，與更好的自己相遇</p>
-        </header>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
-            <!-- 左側：輸入/編輯表單 -->
-            <div class="lg:col-span-4">
-                <div class="morandi-card p-8 shadow-sm">
-                    <h2 id="formTitle" class="text-xl font-medium mb-6 text-[#6b705c]">新增今日紀錄</h2>
-                    <form id="weightForm" class="space-y-6">
-                        <input type="hidden" id="editId">
-                        <div>
-                            <label class="block text-xs uppercase tracking-widest text-[#a5a5a5] mb-2">日期</label>
-                            <input type="date" id="dateInput" required
-                                class="w-full px-4 py-3 bg-[#f9f9f9] border border-[#eee] rounded-xl focus:ring-1 focus:ring-[#8e9aaf] outline-none transition">
-                        </div>
-                        <div>
-                            <label class="block text-xs uppercase tracking-widest text-[#a5a5a5] mb-2">體重 (kg)</label>
-                            <input type="number" id="weightInput" step="0.1" placeholder="0.0" required
-                                class="w-full px-4 py-3 bg-[#f9f9f9] border border-[#eee] rounded-xl focus:ring-1 focus:ring-[#8e9aaf] outline-none transition">
-                        </div>
-                        
-                        <div class="flex gap-2">
-                            <button type="submit" id="submitBtn"
-                                class="flex-1 btn-primary text-white font-medium py-3 rounded-xl shadow-lg">
-                                確認存檔
-                            </button>
-                            <button type="button" id="cancelEditBtn" class="hidden px-4 py-3 btn-cancel rounded-xl font-medium">
-                                取消
-                            </button>
-                        </div>
-                    </form>
-                    
-                    <div class="mt-10 pt-6 border-t border-[#f0f0f0] text-center">
-                        <button id="clearData" class="text-xs tracking-widest text-[#c0c0c0] hover:text-red-400 transition">
-                            清除所有歷史數據
-                        </button>
+<body
+    class="bg-background-light dark:bg-background-dark font-display min-h-screen text-text-main-light dark:text-text-main-dark transition-colors duration-300 antialiased pb-24 overflow-x-hidden selection:bg-primary selection:text-white">
+
+    <!-- 背景裝飾 -->
+    <div
+        class="fixed top-0 left-0 w-full h-full overflow-hidden pointer-events-none z-0 opacity-[0.03] dark:opacity-[0.05]">
+        <svg class="absolute top-10 left-[-20px] transform -rotate-12 text-primary" fill="currentColor" height="150"
+            viewBox="0 0 100 100" width="150">
+            <path
+                d="M30,50 Q20,40 30,30 Q40,20 50,30 Q60,40 50,50 Q40,60 30,50 z M25,25 Q20,15 25,10 Q30,5 35,10 Q40,15 35,25 Q30,30 25,25 z">
+            </path>
+        </svg>
+        <svg class="absolute bottom-1/4 right-[-30px] transform rotate-12 text-primary" fill="currentColor" height="200"
+            viewBox="0 0 100 100" width="200">
+            <path
+                d="M30,50 Q20,40 30,30 Q40,20 50,30 Q60,40 50,50 Q40,60 30,50 z M50,15 Q45,5 50,0 Q55,5 60,15 Q55,25 50,15 z">
+            </path>
+        </svg>
+    </div>
+
+    <!-- 頁首 -->
+    <header class="pt-8 pb-4 px-6 relative z-10">
+        <div class="flex items-center justify-between mb-4">
+            <h1 class="text-sm font-bold tracking-widest text-primary uppercase flex items-center gap-2">
+                <span class="material-icons-round text-base">monitor_weight</span> 體重管理
+            </h1>
+            <button id="themeToggle"
+                class="p-2 rounded-full bg-surface-light dark:bg-surface-dark border border-accent/30 dark:border-white/10 hover:shadow-md transition-all text-primary">
+                <span class="material-icons-round text-xl">brightness_4</span>
+            </button>
+        </div>
+        <div class="flex flex-col items-center justify-center mt-2 mb-6">
+            <h2 class="text-3xl font-bold tracking-wider text-text-main-light dark:text-white">體重紀錄</h2>
+            <div class="w-16 h-1 bg-primary rounded-full mt-3 opacity-60"></div>
+            <p class="text-xs text-text-sub-light dark:text-text-sub-dark mt-2 tracking-widest font-light">
+                靜謐、紀律，與更好的自己相遇</p>
+        </div>
+    </header>
+
+    <main class="px-5 space-y-6 relative z-10 max-w-4xl mx-auto">
+
+        <!-- 目前體重卡片 -->
+        <div
+            class="bg-surface-light dark:bg-surface-dark rounded-3xl p-6 shadow-soft relative overflow-hidden border border-accent/50 dark:border-gray-700">
+            <div class="flex justify-between items-end relative z-10">
+                <div>
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                        <p
+                            class="text-xs text-text-sub-light dark:text-text-sub-dark uppercase tracking-wider font-bold">
+                            最新體重</p>
+                    </div>
+                    <div class="flex items-baseline">
+                        <span id="latestWeight"
+                            class="text-5xl font-light text-text-main-light dark:text-white mr-2 tracking-tight">--</span>
+                        <span class="text-sm text-primary font-bold">KG</span>
                     </div>
                 </div>
-            </div>
-
-            <!-- 右側：趨勢圖與列表 -->
-            <div class="lg:col-span-8 space-y-10">
-                <!-- 線圖區塊 -->
-                <div class="morandi-card p-8 shadow-sm">
-                    <div class="flex justify-between items-center mb-6">
-                        <h2 class="text-xl font-medium text-[#6b705c]">體重變化趨勢</h2>
-                        <span class="text-xs text-[#b7b7b7]">Weight Analysis</span>
-                    </div>
-                    <div class="relative h-72">
-                        <canvas id="weightChart"></canvas>
-                    </div>
-                </div>
-
-                <!-- 歷史紀錄列表 -->
-                <div class="morandi-card p-8 shadow-sm">
-                    <h2 class="text-xl font-medium mb-6 text-[#6b705c]">歷史紀錄</h2>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left">
-                            <thead>
-                                <tr class="text-[#a5a5a5] text-xs tracking-tighter border-b border-[#f0f0f0]">
-                                    <th class="pb-4 font-normal">DATE</th>
-                                    <th class="pb-4 font-normal text-center">WEIGHT</th>
-                                    <th class="pb-4 font-normal text-right">ACTION</th>
-                                </tr>
-                            </thead>
-                            <tbody id="historyBody" class="divide-y divide-[#f9f9f9]">
-                                <!-- 動態載入 -->
-                            </tbody>
-                        </table>
-                        <div id="noDataMessage" class="text-center py-12 text-[#d1d7e0] font-light">
-                            尚無數據紀錄
-                        </div>
-                        <div id="loadingMessage" class="hidden text-center py-12 text-[#8e9aaf] font-light">
-                            <div class="loading-spinner mx-auto mb-3"></div>
-                            <p>載入中...</p>
+                <div class="text-right">
+                    <div
+                        class="bg-accent-light dark:bg-white/5 px-4 py-2 rounded-xl border border-accent/30 dark:border-white/5">
+                        <p
+                            class="text-[10px] text-text-sub-light dark:text-text-sub-dark uppercase tracking-wide mb-0.5">
+                            紀錄筆數</p>
+                        <div class="flex items-center justify-end text-primary font-bold">
+                            <span class="material-icons-round text-sm mr-1">format_list_numbered</span>
+                            <span id="recordCount">0</span>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
+
+        <!-- 輸入表單 -->
+        <div id="formCard"
+            class="bg-surface-light dark:bg-surface-dark rounded-3xl p-6 shadow-soft border border-accent/30 dark:border-gray-700">
+            <h3 id="formTitle"
+                class="text-base font-bold tracking-wide text-text-main-light dark:text-text-main-dark flex items-center gap-2 mb-5">
+                <span class="material-icons-round text-primary">add_circle</span>
+                新增紀錄
+            </h3>
+            <form id="weightForm" class="space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label
+                            class="block text-[10px] text-text-sub-light dark:text-text-sub-dark uppercase tracking-widest font-bold mb-2">日期</label>
+                        <input type="date" id="dateInput" required
+                            class="w-full px-4 py-3 bg-accent-light/50 dark:bg-white/5 border border-accent/30 dark:border-white/10 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition text-text-main-light dark:text-white">
+                    </div>
+                    <div>
+                        <label
+                            class="block text-[10px] text-text-sub-light dark:text-text-sub-dark uppercase tracking-widest font-bold mb-2">體重
+                            (KG)</label>
+                        <input type="number" id="weightInput" step="0.1" placeholder="0.0" required
+                            class="w-full px-4 py-3 bg-accent-light/50 dark:bg-white/5 border border-accent/30 dark:border-white/10 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none transition text-text-main-light dark:text-white">
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <button type="submit" id="submitBtn"
+                        class="flex-1 bg-primary hover:bg-primary-dark text-white font-medium py-3 rounded-xl shadow-lg hover:shadow-glow transition-all duration-300 flex items-center justify-center gap-2">
+                        <span class="material-icons-round text-lg">save</span>
+                        確認存檔
+                    </button>
+                    <button type="button" id="cancelEditBtn"
+                        class="hidden px-5 py-3 bg-gray-100 dark:bg-white/10 text-text-sub-light dark:text-text-sub-dark rounded-xl font-medium hover:bg-gray-200 dark:hover:bg-white/20 transition-all">
+                        取消
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- 趨勢圖 -->
+        <div
+            class="bg-surface-light dark:bg-surface-dark rounded-3xl p-6 shadow-soft border border-accent/30 dark:border-gray-700">
+            <div class="flex justify-between items-center mb-5">
+                <h3
+                    class="text-base font-bold tracking-wide text-text-main-light dark:text-text-main-dark flex items-center gap-2">
+                    <span class="material-icons-round text-primary">show_chart</span>
+                    體重變化趨勢
+                </h3>
+                <span class="text-[10px] text-text-sub-light dark:text-text-sub-dark uppercase tracking-widest">Weight
+                    Analysis</span>
+            </div>
+            <div class="relative h-64">
+                <canvas id="weightChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 歷史紀錄列表 -->
+        <div
+            class="bg-surface-light dark:bg-surface-dark rounded-3xl shadow-soft border border-accent/30 dark:border-gray-700 overflow-hidden">
+            <div class="px-6 py-5 border-b border-gray-100 dark:border-white/5 flex items-center justify-between">
+                <h3
+                    class="text-base font-bold tracking-wide text-text-main-light dark:text-text-main-dark flex items-center gap-2">
+                    <span class="material-icons-round text-primary">history</span>
+                    歷史紀錄
+                </h3>
+            </div>
+            <div
+                class="grid grid-cols-12 px-6 py-3 bg-gray-50/50 dark:bg-white/5 border-b border-gray-100 dark:border-white/5">
+                <div
+                    class="col-span-4 text-[10px] text-text-sub-light dark:text-text-sub-dark uppercase tracking-widest font-bold">
+                    Date</div>
+                <div
+                    class="col-span-4 text-[10px] text-text-sub-light dark:text-text-sub-dark uppercase tracking-widest font-bold text-center">
+                    Weight</div>
+                <div
+                    class="col-span-4 text-[10px] text-text-sub-light dark:text-text-sub-dark uppercase tracking-widest font-bold text-right">
+                    Action</div>
+            </div>
+            <div id="historyBody" class="p-4 space-y-2">
+                <!-- 動態載入 -->
+            </div>
+            <div id="noDataMessage" class="text-center py-12 text-text-sub-light dark:text-text-sub-dark font-light">
+                <span class="material-icons-round text-4xl mb-2 opacity-30">inbox</span>
+                <p>尚無數據紀錄</p>
+            </div>
+            <div id="loadingMessage" class="hidden text-center py-12 text-primary">
+                <div class="loading-spinner mx-auto mb-3"></div>
+                <p class="text-sm">載入中...</p>
+            </div>
+        </div>
+
+        <!-- 清除按鈕 -->
+        <div class="text-center pb-8">
+            <button id="clearData"
+                class="text-[10px] tracking-widest text-text-sub-light dark:text-text-sub-dark hover:text-red-400 transition uppercase">
+                清除所有歷史數據
+            </button>
+        </div>
+    </main>
 
     <script>
+        // =====================
+        // 深色模式切換
+        // =====================
+        const themeToggle = document.getElementById('themeToggle');
+        if (localStorage.getItem('theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+        }
+        themeToggle.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+        });
+
         // =====================
         // Supabase 設定
         // =====================
@@ -170,15 +283,14 @@
         // 初始化日期
         document.getElementById('dateInput').valueAsDate = new Date();
 
-        // 圖表顏色設定 (莫蘭迪色調)
-        const primaryColor = '#8e9aaf';
-        const areaColor = 'rgba(142, 154, 175, 0.05)';
+        // 圖表顏色 (優雅金色)
+        const primaryColor = '#C19A5B';
+        const areaColor = 'rgba(193, 154, 91, 0.1)';
 
         // =====================
         // Supabase CRUD 操作
         // =====================
 
-        // 讀取所有紀錄
         async function loadRecords() {
             showLoading(true);
             try {
@@ -204,7 +316,6 @@
             }
         }
 
-        // 新增紀錄
         async function createRecord(date, weight) {
             try {
                 const { data, error } = await supabaseClient
@@ -230,7 +341,6 @@
             }
         }
 
-        // 更新紀錄
         async function updateRecord(id, date, weight) {
             try {
                 const { error } = await supabaseClient
@@ -254,7 +364,6 @@
             }
         }
 
-        // 刪除紀錄
         async function deleteRecordFromDB(id) {
             try {
                 const { error } = await supabaseClient
@@ -274,13 +383,12 @@
             }
         }
 
-        // 清除所有紀錄
         async function clearAllRecords() {
             try {
                 const { error } = await supabaseClient
                     .from('weight_records')
                     .delete()
-                    .neq('id', '00000000-0000-0000-0000-000000000000'); // 刪除所有記錄
+                    .neq('id', '00000000-0000-0000-0000-000000000000');
 
                 if (error) throw error;
 
@@ -305,7 +413,8 @@
 
         function initChart() {
             const chartData = [...records].sort((a, b) => new Date(a.date) - new Date(b.date));
-            
+            const isDark = document.documentElement.classList.contains('dark');
+
             const data = {
                 labels: chartData.map(r => r.date.split('-').slice(1).join('/')),
                 datasets: [{
@@ -314,7 +423,7 @@
                     borderColor: primaryColor,
                     backgroundColor: areaColor,
                     borderWidth: 2,
-                    pointBackgroundColor: '#fff',
+                    pointBackgroundColor: isDark ? '#292524' : '#fff',
                     pointBorderColor: primaryColor,
                     pointBorderWidth: 2,
                     pointRadius: 4,
@@ -333,23 +442,24 @@
                     plugins: {
                         legend: { display: false },
                         tooltip: {
-                            backgroundColor: 'rgba(255, 255, 255, 0.9)',
-                            titleColor: '#5a5a5a',
-                            bodyColor: '#5a5a5a',
-                            borderColor: '#eee',
+                            backgroundColor: isDark ? '#292524' : 'rgba(255, 255, 255, 0.95)',
+                            titleColor: isDark ? '#E7E5E4' : '#44403C',
+                            bodyColor: isDark ? '#E7E5E4' : '#44403C',
+                            borderColor: primaryColor,
                             borderWidth: 1,
-                            padding: 10,
-                            displayColors: false
+                            padding: 12,
+                            displayColors: false,
+                            cornerRadius: 12
                         }
                     },
                     scales: {
-                        y: { 
-                            grid: { color: '#f0f0f0', drawBorder: false },
-                            ticks: { color: '#b7b7b7', font: { size: 10 } }
+                        y: {
+                            grid: { color: isDark ? 'rgba(255,255,255,0.05)' : '#f0f0f0', drawBorder: false },
+                            ticks: { color: isDark ? '#A8A29E' : '#78716C', font: { size: 10 } }
                         },
-                        x: { 
+                        x: {
                             grid: { display: false },
-                            ticks: { color: '#b7b7b7', font: { size: 10 } }
+                            ticks: { color: isDark ? '#A8A29E' : '#78716C', font: { size: 10 } }
                         }
                     }
                 }
@@ -363,7 +473,15 @@
             const body = document.getElementById('historyBody');
             const noData = document.getElementById('noDataMessage');
             const sortedRecords = [...records].sort((a, b) => new Date(b.date) - new Date(a.date));
-            
+
+            // 更新統計
+            document.getElementById('recordCount').textContent = records.length;
+            if (sortedRecords.length > 0) {
+                document.getElementById('latestWeight').textContent = sortedRecords[0].weight.toFixed(1);
+            } else {
+                document.getElementById('latestWeight').textContent = '--';
+            }
+
             if (sortedRecords.length === 0) {
                 body.innerHTML = '';
                 noData.classList.remove('hidden');
@@ -371,60 +489,65 @@
             }
 
             noData.classList.add('hidden');
-            body.innerHTML = sortedRecords.map(record => `
-                <tr class="group hover:bg-[#fafafa] transition">
-                    <td class="py-4 text-[#8e9aaf] text-sm">${record.date}</td>
-                    <td class="py-4 text-center text-[#5a5a5a] font-medium">${record.weight} <span class="text-[10px] text-[#ccc]">KG</span></td>
-                    <td class="py-4 text-right">
-                        <div class="flex justify-end gap-3 opacity-0 group-hover:opacity-100 transition">
-                            <button onclick="startEdit('${record.id}')" class="text-[#a3b18a] hover:text-[#6b705c]">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                                </svg>
+            body.innerHTML = sortedRecords.map((record, index) => {
+                const dateParts = record.date.split('-');
+                const isFirst = index === 0;
+                return `
+                <div class="group relative rounded-xl ${isFirst ? 'bg-white dark:bg-white/5' : 'bg-transparent'} hover:bg-accent-light dark:hover:bg-white/10 transition-all duration-300 border ${isFirst ? 'border-primary/20' : 'border-transparent hover:border-primary/20'}">
+                    <div class="grid grid-cols-12 py-3 px-3 items-center">
+                        <div class="col-span-4 flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full border ${isFirst ? 'border-primary/30 bg-surface-light dark:bg-transparent' : 'border-gray-200 dark:border-white/10 bg-gray-50 dark:bg-transparent'} flex items-center justify-center">
+                                ${isFirst ? '<span class="material-icons-round text-primary text-[10px]">star</span>' : `<span class="text-[10px] font-bold text-text-sub-light">${dateParts[2]}</span>`}
+                            </div>
+                            <div class="flex flex-col">
+                                <span class="text-sm font-bold ${isFirst ? 'text-text-main-light dark:text-white' : 'text-text-sub-light dark:text-gray-400'}">${dateParts[1]}-${dateParts[2]}</span>
+                                <span class="text-[10px] text-text-sub-light font-light opacity-70">${dateParts[0]}</span>
+                            </div>
+                        </div>
+                        <div class="col-span-4 text-center">
+                            <span class="text-base ${isFirst ? 'font-bold text-text-main-light dark:text-text-main-dark' : 'font-medium text-text-sub-light dark:text-gray-400'}">${record.weight.toFixed(1)}</span>
+                            <span class="text-[10px] text-text-sub-light ml-0.5">KG</span>
+                        </div>
+                        <div class="col-span-4 flex justify-end gap-1 ${isFirst ? 'opacity-60' : 'opacity-0'} group-hover:opacity-100 transition-opacity">
+                            <button onclick="startEdit('${record.id}')" class="w-8 h-8 rounded-full hover:bg-white dark:hover:bg-white/10 text-text-sub-light hover:text-primary transition-all flex items-center justify-center">
+                                <span class="material-icons-round text-lg">edit</span>
                             </button>
-                            <button onclick="deleteRecord('${record.id}')" class="text-[#efd3d7] hover:text-red-400">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
+                            <button onclick="deleteRecord('${record.id}')" class="w-8 h-8 rounded-full hover:bg-white dark:hover:bg-white/10 text-text-sub-light hover:text-red-400 transition-all flex items-center justify-center">
+                                <span class="material-icons-round text-lg">delete</span>
                             </button>
                         </div>
-                    </td>
-                </tr>
-            `).join('');
+                    </div>
+                </div>
+            `}).join('');
         }
 
-        // 開始編輯流程
-        window.startEdit = function(id) {
+        window.startEdit = function (id) {
             const record = records.find(r => r.id === id);
             if (!record) return;
 
             editingId = id;
             document.getElementById('dateInput').value = record.date;
             document.getElementById('weightInput').value = record.weight;
-            
-            // UI 切換至編輯模式
-            document.getElementById('formTitle').innerText = '編輯體重紀錄';
-            document.getElementById('submitBtn').innerText = '更新紀錄';
+
+            document.getElementById('formTitle').innerHTML = '<span class="material-icons-round text-primary">edit</span> 編輯紀錄';
+            document.getElementById('submitBtn').innerHTML = '<span class="material-icons-round text-lg">update</span> 更新紀錄';
             document.getElementById('cancelEditBtn').classList.remove('hidden');
-            
-            // 捲動至表單 (手機版有用)
+
             window.scrollTo({ top: 0, behavior: 'smooth' });
         };
 
-        // 取消編輯
         document.getElementById('cancelEditBtn').addEventListener('click', resetForm);
 
         function resetForm() {
             editingId = null;
             document.getElementById('weightForm').reset();
             document.getElementById('dateInput').valueAsDate = new Date();
-            document.getElementById('formTitle').innerText = '新增今日紀錄';
-            document.getElementById('submitBtn').innerText = '確認存檔';
+            document.getElementById('formTitle').innerHTML = '<span class="material-icons-round text-primary">add_circle</span> 新增紀錄';
+            document.getElementById('submitBtn').innerHTML = '<span class="material-icons-round text-lg">save</span> 確認存檔';
             document.getElementById('cancelEditBtn').classList.add('hidden');
         }
 
-        // 提交表單 (新增或更新)
-        document.getElementById('weightForm').addEventListener('submit', async function(e) {
+        document.getElementById('weightForm').addEventListener('submit', async function (e) {
             e.preventDefault();
             const date = document.getElementById('dateInput').value;
             const weight = parseFloat(document.getElementById('weightInput').value);
@@ -441,21 +564,21 @@
             }
 
             submitBtn.disabled = false;
-            submitBtn.innerHTML = editingId ? '更新紀錄' : '確認存檔';
+            submitBtn.innerHTML = editingId ? '<span class="material-icons-round text-lg">update</span> 更新紀錄' : '<span class="material-icons-round text-lg">save</span> 確認存檔';
 
             if (success) {
                 resetForm();
             }
         });
 
-        window.deleteRecord = async function(id) {
+        window.deleteRecord = async function (id) {
             if (confirm('確定要刪除這筆紀錄嗎？')) {
                 await deleteRecordFromDB(id);
                 if (editingId === id) resetForm();
             }
         };
 
-        document.getElementById('clearData').addEventListener('click', async function() {
+        document.getElementById('clearData').addEventListener('click', async function () {
             if (confirm('確定要永久刪除所有歷史紀錄嗎？')) {
                 await clearAllRecords();
                 resetForm();
@@ -467,8 +590,15 @@
             initChart();
         }
 
+        // 監聽主題變更以更新圖表
+        const observer = new MutationObserver(() => {
+            if (weightChart) initChart();
+        });
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
         // 初始化載入資料
         loadRecords();
     </script>
 </body>
+
 </html>
